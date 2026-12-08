@@ -6,4 +6,4 @@ Little Links is a Chrome extension that makes it easy to share a shortened link 
 
 This extension is focused on generating official short URLs using domains like `youtu.be` and `amzn.com`. Third-party URL shortening services like `bit.ly` are out of scope for now.
 
-A library of rules for popular websites can be found in [rules.json](chrome_extension/rules.js). Contributions are welcome.
+A library of rules for popular websites can be found in [rules.js](chrome_extension/rules.js). Contributions are welcome.

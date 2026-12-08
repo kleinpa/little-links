@@ -1,43 +1,30 @@
-import { getRules } from "./rules.js";
+import { shorten } from "./rules.js";
 
-function shorten(text) {
-  for (let { regexp, substr } of getRules()) {
-    text = text.replace(regexp, substr);
+function waitForFocus() {
+  if (document.hasFocus()) {
+    return Promise.resolve();
   }
-  return text;
+  return new Promise((resolve) => {
+    window.addEventListener("focus", () => resolve(), { once: true });
+  });
 }
 
-let shortUrl = document.getElementById("shortUrl");
+const shortUrl = document.getElementById("shortUrl");
 
-document.addEventListener(
-  "DOMContentLoaded",
-  async () => {
-    let tab = await new Promise((resolve) => {
-      chrome.tabs.query(
-        {
-          active: true,
-          currentWindow: true,
-        },
-        (tabs) => {
-          resolve(tabs[0].url);
-        }
-      );
-    });
+document.addEventListener("DOMContentLoaded", async () => {
+  const [tab] = await chrome.tabs.query({
+    active: true,
+    currentWindow: true,
+  });
+  const url = tab?.url ?? "";
+  const short = shorten(url);
+  shortUrl.textContent = short;
 
-    let short = shorten(tab);
-    shortUrl.textContent = short;
+  if (!short) {
+    return;
+  }
 
-    // TODO: figure out how to listen for an event here.
-    // Neither visibilitychange nor focus seem to fire, so this is a workaround:
-    while (!document.hasFocus()) {
-      await new Promise((resolve) => setTimeout(resolve, 1));
-    }
-
-    // Write link to clipboard
-    await navigator.clipboard.writeText(short);
-
-    // Remove pending class to indicate success
-    shortUrl.classList.remove("pending");
-  },
-  false
-);
+  await waitForFocus();
+  await navigator.clipboard.writeText(short);
+  shortUrl.classList.remove("pending");
+});

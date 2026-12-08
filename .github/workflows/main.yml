@@ -2,22 +2,49 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches:
+      - main
+      - "renovate/**"
   pull_request:
-    branches: [master]
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v2
-      - name: Install dependencies
-        run: sudo apt-get install jq librsvg2-bin
-      - name: Build
-        run: /bin/bash -ue development/build.sh
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: "pnpm"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends jq librsvg2-bin zip
+
+      - name: Install Node dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run tests
+        run: pnpm test
+
+      - name: Build extension package
+        run: pnpm build
+
       - name: Upload package
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@v7
         with:
           name: extension
           path: dist/chrome_extension.zip
@@ -25,10 +52,13 @@ jobs:
   upload:
     runs-on: ubuntu-latest
     needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Download package
-        uses: actions/download-artifact@v2
+        uses: actions/download-artifact@v8
         with:
           name: extension
       - name: Upload to Chrome Web Store
